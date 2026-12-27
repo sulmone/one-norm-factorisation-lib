@@ -5606,7 +5606,17 @@ roots = [
 name = "ProofArcsBoundApache"
 srcDir = "arcs-apache"
 weakLeanArgs = ["-j2"]
-roots = ["ArcsBoundApache"]
+roots = [
+  "AnnihilatorProduct",
+  "ArcsBoundApache",
+  "CyclicCharacterProducts",
+  "DedekindEulerProducts",
+  "PrimeToPCyclotomic",
+  "PrimitiveConductorFactors",
+  "PrimitiveEulerProducts",
+  "QuotientKernel",
+  "ResidueRestriction",
+]
 
 [[lean_lib]]
 name = "ProofVendorPacksStrict"
