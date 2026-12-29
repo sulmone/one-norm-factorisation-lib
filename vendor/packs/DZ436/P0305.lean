@@ -1450,8 +1450,125 @@ private theorem scalar_composition_of_center_transport
   simpa only [LinearMap.id_comp,LinearMap.comp_apply,LinearMap.smul_apply,
     LinearMap.id_apply] using h
 
-set_option maxHeartbeats 1500000 in
-set_option backward.isDefEq.respectTransparency false in
+private theorem val_eq_of_eq_mk {α : Type*} {p : α → Prop}
+    (s : Subtype p) (y : α) (hy : p y) (h : s = ⟨y, hy⟩) : s.val = y := by
+  cases h
+  rfl
+
+private theorem actualDoubleMap_val
+    (S : ActualKPBinding F ζ hζ q) [DecidableEq S.D]
+    (dx : Measure (LocalField F q))
+    (Jreg : CenterStandardFamily F ζ hζ q S.heisenberg S.borel S.iwasawa dx) (z : ℂ)
+    (a : centerSectionSpace F ζ hζ q S.heisenberg S.borel .plus z) :
+    (actualDoubleMap F ζ hζ q S dx Jreg z a).val =
+      (Jreg.op .minus z (Jreg.op .plus z a)).val :=
+  val_eq_of_eq_mk
+    (actualDoubleMap F ζ hζ q S dx Jreg z a)
+    (Jreg.op .minus z (Jreg.op .plus z a)).val
+    (by simpa [targetSign,targetParameter,sourceParameter] using
+      (Jreg.op .minus z (Jreg.op .plus z a)).property)
+    rfl
+
+private theorem abstract_scalar_hc
+    {Lp Lm Cp Sp Sm Sp' U : Type*}
+    [AddCommMonoid Lp] [Module ℂ Lp]
+    [AddCommMonoid Lm] [Module ℂ Lm]
+    [AddCommMonoid Cp] [Module ℂ Cp]
+    [AddCommMonoid Sp] [Module ℂ Sp]
+    (cp : Lp →ₗ[ℂ] Lm) (cm : Lm →ₗ[ℂ] Lp)
+    (incp : Lp →ₗ[ℂ] Cp) (hincp : Function.Injective incp)
+    (trivp : Cp →ₗ[ℂ] Sp) (htrivp : Function.Injective trivp)
+    (valp : Sp → U) (hvalp : Function.Injective valp)
+    (trivp' : Cp → Sp') (valp' : Sp' → U)
+    (trivm : Lm → Sm)
+    (opp : Sp → Sm) (opm : Sm → Sp') (dbl : Sp → Sp)
+    (c : ℂ)
+    (hdbl : ∀ a, valp (dbl a) = valp' (opm (opp a)))
+    (hwhole : ∀ f, dbl (trivp (incp f)) = c • trivp (incp f))
+    (hs : ∀ f, opp (trivp (incp f)) = trivm (cp f))
+    (ht : ∀ g, opm (trivm g) = trivp' (incp (cm g)))
+    (htriv : ∀ x, valp' (trivp' x) = valp (trivp x)) :
+    cm.comp cp = c • LinearMap.id := by
+  apply LinearMap.ext
+  intro f
+  apply hincp
+  apply htrivp
+  apply hvalp
+  rw [LinearMap.comp_apply, LinearMap.smul_apply, LinearMap.id_apply, map_smul, map_smul]
+  exact (htriv (incp (cm (cp f)))).symm.trans <|
+    (congrArg valp' (ht (cp f)).symm).trans <|
+    (congrArg (fun x => valp' (opm x)) (hs f).symm).trans <|
+    (hdbl (trivp (incp f))).symm.trans <|
+    congrArg valp (hwhole f)
+
+private theorem continued_scalar_hc
+    (S : ActualKPBinding F ζ hζ q) (P : Polarization S.heisenberg) [DecidableEq S.D]
+    (dx : Measure (LocalField F q))
+    (Jτ : TauStandardFamily F ζ hζ q S.heisenberg S.borel P S.iwasawa dx)
+    (Jreg : CenterStandardFamily F ζ hζ q S.heisenberg S.borel S.iwasawa dx)
+    (J : CompactOpenLevel (Cover F ζ hζ q))
+    (p : LevelLaurentOperator (LocalField F q) S.borel P S.iwasawa J .plus)
+    (pRev : LevelLaurentOperator (LocalField F q) S.borel P S.iwasawa J .minus)
+    (hp : IsLevelNumerator (LocalField F q) S.borel P S.iwasawa J dx .plus p)
+    (hpRev : IsLevelNumerator (LocalField F q) S.borel P S.iwasawa J dx .minus pRev)
+    (z c : ℂ)
+    (hplus : denominator (LocalField F q) .plus z ≠ 0)
+    (hminus : denominator (LocalField F q) .minus z ≠ 0)
+    (hwhole : ∀ f : centerCompactLevel F ζ hζ q S.heisenberg S.borel S.iwasawa .plus J,
+      actualDoubleMap F ζ hζ q S dx Jreg z
+        (centerCompactTrivialization F ζ hζ q S.heisenberg S.borel S.iwasawa .plus z f.val) =
+      c • centerCompactTrivialization F ζ hζ q S.heisenberg S.borel S.iwasawa .plus z f.val) :
+    (centerContinuedLevel F ζ hζ q S.heisenberg S.borel S.iwasawa J .minus
+      (centerLevelLaurentTransport F ζ hζ q S.heisenberg S.borel P S.iwasawa J .minus pRev) z).comp
+    (centerContinuedLevel F ζ hζ q S.heisenberg S.borel S.iwasawa J .plus
+      (centerLevelLaurentTransport F ζ hζ q S.heisenberg S.borel P S.iwasawa J .plus p) z) =
+      c • LinearMap.id := by
+  have hpC := centerLevelLaurentTransport_isNumerator F ζ hζ q S.heisenberg S.borel P
+    S.iwasawa J dx Jτ .plus p hp
+  have hmC := centerLevelLaurentTransport_isNumerator F ζ hζ q S.heisenberg S.borel P
+    S.iwasawa J dx Jτ .minus pRev hpRev
+  have hpar : targetParameter .minus z = z := by
+    simp only [targetParameter, sourceParameter, show Sign.minus ≠ Sign.plus from by decide,
+      ite_false, neg_neg]
+  have htriv :
+      ∀ (w : ℂ), w = z →
+        ∀ (x : centerCompactPicture F ζ hζ q S.heisenberg S.borel S.iwasawa .plus),
+          (centerCompactTrivialization F ζ hζ q S.heisenberg S.borel S.iwasawa .plus w x).val =
+          (centerCompactTrivialization F ζ hζ q S.heisenberg S.borel S.iwasawa .plus z x).val := by
+    intro w hw x; subst hw; rfl
+  exact abstract_scalar_hc
+    (centerContinuedLevel F ζ hζ q S.heisenberg S.borel S.iwasawa J .plus
+      (centerLevelLaurentTransport F ζ hζ q S.heisenberg S.borel P S.iwasawa J .plus p) z)
+    (centerContinuedLevel F ζ hζ q S.heisenberg S.borel S.iwasawa J .minus
+      (centerLevelLaurentTransport F ζ hζ q S.heisenberg S.borel P S.iwasawa J .minus pRev) z)
+    (centerCompactLevel F ζ hζ q S.heisenberg S.borel S.iwasawa .plus J).subtype
+    Subtype.val_injective
+    (centerCompactTrivialization F ζ hζ q S.heisenberg S.borel S.iwasawa .plus z).toLinearMap
+    (centerCompactTrivialization F ζ hζ q S.heisenberg S.borel S.iwasawa .plus z).injective
+    Subtype.val
+    Subtype.val_injective
+    (centerCompactTrivialization F ζ hζ q S.heisenberg S.borel S.iwasawa .plus
+      (targetParameter .minus z))
+    Subtype.val
+    (fun g => centerCompactTrivialization F ζ hζ q S.heisenberg S.borel S.iwasawa .minus (-z) g.val)
+    (Jreg.op .plus z)
+    (Jreg.op .minus z)
+    (actualDoubleMap F ζ hζ q S dx Jreg z)
+    c
+    (actualDoubleMap_val F ζ hζ q S dx Jreg z)
+    hwhole
+    (Jreg.shell_eq J .plus _ hpC z hplus)
+    (Jreg.shell_eq J .minus _ hmC z hminus)
+    (htriv (targetParameter .minus z) hpar)
+
+private theorem continued_scalar_nontrivial
+    (S : ActualKPBinding F ζ hζ q) (P : Polarization S.heisenberg) :
+    Nontrivial (Multiplicity S.heisenberg P) := by
+  haveI : Nontrivial (InducedModule P) := by
+    apply Module.nontrivial_of_finrank_pos (R := ℂ)
+    rw [tau_finrank_eq_index S.heisenberg P]
+    exact Nat.pos_of_ne_zero Subgroup.index_ne_zero_of_finite
+  infer_instance
 
 private theorem continued_scalar_from_compact_whole
     (S : ActualKPBinding F ζ hζ q) (P : Polarization S.heisenberg) [DecidableEq S.D]
@@ -1473,54 +1590,8 @@ private theorem continued_scalar_from_compact_whole
     (continuedLevel (LocalField F q) S.borel P S.iwasawa J .minus pRev z).comp
       (continuedLevel (LocalField F q) S.borel P S.iwasawa J .plus p z) =
         c • LinearMap.id := by
-  classical
-  let cp : centerCompactLevel F ζ hζ q S.heisenberg S.borel S.iwasawa .plus J →ₗ[ℂ]
-      centerCompactLevel F ζ hζ q S.heisenberg S.borel S.iwasawa .minus J := centerContinuedLevel F ζ hζ q S.heisenberg S.borel S.iwasawa J .plus
-    (centerLevelLaurentTransport F ζ hζ q S.heisenberg S.borel P S.iwasawa J .plus p) z
-  let cm : centerCompactLevel F ζ hζ q S.heisenberg S.borel S.iwasawa .minus J →ₗ[ℂ]
-      centerCompactLevel F ζ hζ q S.heisenberg S.borel S.iwasawa .plus J := centerContinuedLevel F ζ hζ q S.heisenberg S.borel S.iwasawa J .minus
-    (centerLevelLaurentTransport F ζ hζ q S.heisenberg S.borel P S.iwasawa J .minus pRev) z
-  have hpC := centerLevelLaurentTransport_isNumerator F ζ hζ q S.heisenberg S.borel P
-    S.iwasawa J dx Jτ .plus p hp
-  have hmC := centerLevelLaurentTransport_isNumerator F ζ hζ q S.heisenberg S.borel P
-    S.iwasawa J dx Jτ .minus pRev hpRev
-  have hc : cm.comp cp = c • LinearMap.id := by
-    apply LinearMap.ext
-    intro f
-    apply Subtype.ext
-    apply (centerCompactTrivialization F ζ hζ q S.heisenberg S.borel S.iwasawa .plus z).injective
-    have hs := Jreg.shell_eq J .plus _ hpC z hplus f
-    have ht := Jreg.shell_eq J .minus _ hmC z hminus (cp f)
-    have h := congrArg (fun a => a.val) (hwhole f)
-    apply Subtype.ext
-    change (centerCompactTrivialization F ζ hζ q S.heisenberg S.borel S.iwasawa .plus z
-      (cm (cp f)).val).val = _
-    change (Jreg.op .minus z (Jreg.op .plus z _)).val = _ at h
-    change Jreg.op .plus z
-      (centerCompactTrivialization F ζ hζ q S.heisenberg S.borel S.iwasawa .plus z f.val) =
-      centerCompactTrivialization F ζ hζ q S.heisenberg S.borel S.iwasawa .minus (-z)
-        (cp f).val at hs
-    rw [hs] at h
-    change (Jreg.op .minus z
-      (centerCompactTrivialization F ζ hζ q S.heisenberg S.borel S.iwasawa .minus (-z)
-        (cp f).val)).val = _ at h
-    have htv := congrArg (fun a => a.val) ht
-    have h := htv.symm.trans h
-    have hh : (centerCompactTrivialization F ζ hζ q S.heisenberg S.borel S.iwasawa .plus z
-        (cm (cp f)).val).val =
-      (c • centerCompactTrivialization F ζ hζ q S.heisenberg S.borel S.iwasawa .plus z f.val).val := by
-      funext g
-      have hg := congrFun h g
-      simpa [centerCompactTrivialization,sourceSign,targetSign,sourceParameter,targetParameter,cm] using hg
-    change _ = (centerCompactTrivialization F ζ hζ q S.heisenberg S.borel S.iwasawa .plus z
-      (c • f.val)).val
-    rw [map_smul]
-    exact hh
-  haveI : Nontrivial (InducedModule P) := by
-    apply Module.nontrivial_of_finrank_pos (R := ℂ)
-    rw [tau_finrank_eq_index S.heisenberg P]
-    exact Nat.pos_of_ne_zero Subgroup.index_ne_zero_of_finite
-  letI : Nontrivial (Multiplicity S.heisenberg P) := inferInstance
+  have hc := continued_scalar_hc F ζ hζ q S P dx Jτ Jreg J p pRev hp hpRev z c hplus hminus hwhole
+  letI : Nontrivial (Multiplicity S.heisenberg P) := continued_scalar_nontrivial F ζ hζ q S P
   dsimp only [sourceSign,targetSign] at p pRev ⊢
   refine scalar_composition_of_center_transport
     (Vp := compactLevel S.borel P S.iwasawa .plus J)
@@ -1529,11 +1600,9 @@ private theorem continued_scalar_from_compact_whole
     (centerLevelTensorEquiv F ζ hζ q S.heisenberg S.borel P S.iwasawa .minus J)
     (continuedLevel (LocalField F q) S.borel P S.iwasawa J .plus p z)
     (continuedLevel (LocalField F q) S.borel P S.iwasawa J .minus pRev z) c ?_
-  change (centerLevelOperatorTransport F ζ hζ q S.heisenberg S.borel P S.iwasawa J .minus
-    (continuedLevel (LocalField F q) S.borel P S.iwasawa J .minus pRev z)).comp
-    (centerLevelOperatorTransport F ζ hζ q S.heisenberg S.borel P S.iwasawa J .plus
-      (continuedLevel (LocalField F q) S.borel P S.iwasawa J .plus p z)) = _
-  simpa only [cp,cm,centerLevelLaurentTransport_continued] using hc
+  have hcp := centerLevelLaurentTransport_continued F ζ hζ q S.heisenberg S.borel P S.iwasawa J .plus p z
+  have hcm := centerLevelLaurentTransport_continued F ζ hζ q S.heisenberg S.borel P S.iwasawa J .minus pRev z
+  exact (congrArg₂ LinearMap.comp hcm.symm hcp.symm).trans hc
 
 private theorem rational_eq_of_regular_infinite
     (R T : RatFunc ℂ) (u : Set ℂ) (hu : u.Infinite)
